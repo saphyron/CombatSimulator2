@@ -199,7 +199,9 @@ public sealed class ResultTextTests
         Assert.True(at > 0);
         var batches = r.Batches.Count;
         Assert.Equal(
-            $"fights: {r.Batches.Sum(b => b.Trials)} trials, 1 ran over, {250.5 * batches:0.0} s in fights",
+            FormattableString.Invariant(
+                $"fights: {r.Batches.Sum(b => b.Trials)} trials, 1 ran over, {250.5 * batches:0.0} s in fights"
+            ),
             lines[at]
         );
         Assert.Equal(

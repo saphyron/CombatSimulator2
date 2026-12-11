@@ -166,7 +166,7 @@ public sealed class PreferencesTests
     [InlineData(1.12, 1.10)]
     [InlineData(2.4, 1.50)]
     public void AnOutOfStepScaleSnapsToTheNearestStep(double saved, double kept) =>
-        Assert.Equal(kept, Load($$"""{ "Format": 3, "Scale": {{saved}} }""").Scale);
+        Assert.Equal(kept, Load($$"""{ "Format": 3, "Scale": {{JsonSerializer.Serialize(saved)}} }""").Scale);
 
     [Fact]
     public void SimulateInDefaultsToTheHost()
