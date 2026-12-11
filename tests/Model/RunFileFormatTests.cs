@@ -31,13 +31,13 @@ public sealed class RunFileFormatTests : IDisposable
     }
 
     [Fact]
-    public void AFormat2RunWritesBackAsFormat3WithoutTheNewMembers()
+    public void AFormat2RunWritesBackAsFormat4WithoutTheNewMembers()
     {
         var run = RunFile.Read(Format2Run);
         var path = Path.Combine(_dir, run.Id + RunFile.Extension);
         RunFile.Write(path, run);
         var root = JsonNode.Parse(Unzip(path))!;
-        Assert.Equal(3, (int)root["format"]!);
+        Assert.Equal(4, (int)root["format"]!);
         var json = root.ToJsonString();
         Assert.DoesNotContain("\"fight\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"ranOver\"", json, StringComparison.Ordinal);
@@ -68,10 +68,10 @@ public sealed class RunFileFormatTests : IDisposable
         var path = Path.Combine(_dir, run.Id + RunFile.Extension);
         RunFile.Write(path, run);
         var root = JsonNode.Parse(Unzip(path))!;
-        root["format"] = 4;
+        root["format"] = 5;
         Zip(path, root.ToJsonString());
         var error = Assert.Throws<RunFileException>(() => RunFile.Read(path));
-        Assert.Contains("format 4", error.Message, StringComparison.Ordinal);
+        Assert.Contains("format 5", error.Message, StringComparison.Ordinal);
         Assert.Throws<RunFileException>(() => RunFile.ReadHeader(path));
     }
 

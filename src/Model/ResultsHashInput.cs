@@ -18,11 +18,25 @@ public static class ResultsHashInput
         return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(results.Select(Part), RunFile.Options);
     }
 
-    // A master's figures are its monsters': its entry adds theirs, and every other target's is as it always was.
     private static object Part(TargetResult r)
     {
         var reasons = r.Reasons.Select(n => n.English());
+
         if (r.Parts is not { } parts)
+        {
+            if (r.StageTallies != null)
+            {
+                return new
+                {
+                    r.Key,
+                    r.State,
+                    Reasons = reasons,
+                    r.TrialsDone,
+                    r.Batches,
+                    r.StageTallies,
+                };
+            }
+
             return new
             {
                 r.Key,
@@ -32,6 +46,8 @@ public static class ResultsHashInput
                 r.Batches,
                 r.Fights,
             };
+        }
+
         return new
         {
             r.Key,

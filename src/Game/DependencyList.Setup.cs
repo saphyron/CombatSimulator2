@@ -154,6 +154,18 @@ internal static partial class Dependencies
             .. T(Pets, "Components.Pets.Pet", "property:Bonuses", "property:DisplayName", "property:Icon"),
             .. T(Pets, "Game", "property:Modifiers"),
             .. T(Pets, "Modifiers.ModifierSystem", "AddOrUpdate", "Remove"),
+            .. T(Pets, "Components.Pets.PetsComponent", "property:ActivePets", "property:UnlockedPetCount"),
+            .. T(Pets, "Components.Pets.ActivePet", "property:IsUnlocked", "property:Pet", "field:_isUnlocked"),
+            .. T(
+                Pets,
+                "Components.Pets.Pet",
+                "property:Bonuses",
+                "property:DisplayName",
+                "property:Icon",
+                "property:Goal",
+                "property:Trigger"
+            ),
+            .. T(Pets, "Triggers.Trigger", "property:Enabled"),
             .. T(Firemaking, "Entities.Firemaking.FiremakingEntity", "property:Bonfire"),
             .. T(
                 Firemaking,

@@ -57,7 +57,7 @@ internal readonly record struct Frame(MessageKind Kind, byte[] Payload);
 internal static class Protocol
 {
     /// <summary>Changes with any incompatible change to the messages.</summary>
-    public const int Version = 8;
+    public const int Version = 9;
 
     public const int MaxLength = 64 * 1024 * 1024;
 

@@ -55,8 +55,21 @@ internal static class ResultValues
     // the hash can hold steady.
     private static bool RanOver(TargetResult r) => r.State == TargetState.Unfinished || r.RanOver > 0;
 
-    private static object Projection(TargetResult r) =>
-        new
+    private static object Projection(TargetResult r)
+    {
+        if (r.StageTallies != null)
+        {
+            return new
+            {
+                r.Key,
+                r.State,
+                r.TrialsDone,
+                Batches = r.Batches.Select(Batch),
+                r.StageTallies,
+            };
+        }
+
+        return new
         {
             r.Key,
             r.State,
@@ -74,6 +87,7 @@ internal static class ResultValues
                 f.MinHp,
             }),
         };
+    }
 
     private static object Batch(Tally b) =>
         new

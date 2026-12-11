@@ -71,21 +71,70 @@ internal static partial class Fingerprints
     /// </summary>
     public static string ModifiersHash(MelvorGame game)
     {
+        var entries = ModifierEntries(game);
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', entries))))[..16];
+    }
+
+    public static List<string> ModifierEntries(MelvorGame game, bool describe = false)
+    {
         var entries = new List<string>();
+
         foreach (var (source, values) in game.Modifiers.Values)
         {
             foreach (var (value, multiplier) in values)
-                entries.Add(
-                    string.Create(
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        $"{RuntimeHelpers.GetHashCode(source)}/{RuntimeHelpers.GetHashCode(value)}={multiplier:R}"
-                    )
+            {
+                var entry = string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{RuntimeHelpers.GetHashCode(source)}/{RuntimeHelpers.GetHashCode(value)}={multiplier:R}"
                 );
+
+                if (describe)
+                {
+                    entry += $" source={source.GetType().FullName}" + $" value={value.GetType().FullName}";
+                    if (source is GamesByMalcs.Melvor2.Components.Prayers.Prayer prayer)
+                        entry += $" prayer={prayer.Id}";
+
+                    if (source is GamesByMalcs.Melvor2.Components.Pets.Pet pet)
+                        entry += $" pet={pet.Id}";
+                }
+
+                entries.Add(entry);
+            }
         }
+
         entries.Sort(StringComparer.Ordinal);
-        return Convert.ToHexStringLower(
-            System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', entries)))
-        )[..16];
+
+        return entries;
+    }
+
+    public static void LogModifierDifferences(List<string> before, MelvorGame game)
+    {
+        var after = ModifierEntries(game, describe: true);
+
+        var oldCounts = before
+            .GroupBy(entry => entry, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        var newCounts = after
+            .GroupBy(entry => entry, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        var differences = oldCounts
+            .Keys.Union(newCounts.Keys, StringComparer.Ordinal)
+            .Where(entry => oldCounts.GetValueOrDefault(entry) != newCounts.GetValueOrDefault(entry))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Log.Warn($"Modifier reset mismatch: {differences.Count} differing entries");
+
+        foreach (var entry in differences.Take(20))
+        {
+            Log.Warn(
+                $"Modifier difference: before={oldCounts.GetValueOrDefault(entry)} "
+                    + $"after={newCounts.GetValueOrDefault(entry)} {entry}"
+            );
+        }
     }
 
     /// <summary>

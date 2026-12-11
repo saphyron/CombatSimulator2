@@ -151,7 +151,7 @@ public sealed class HostProtocolTests
             MessageKind.Hello,
             new Hello(Protocol.Version, "26316041 0.1.0", "0f1e2d3c-mvid", "a1b2c3d4-mvid", 4242)
         );
-        Assert.Equal(8, hello.Protocol);
+        Assert.Equal(9, hello.Protocol);
         Assert.Equal(4242, hello.Pid);
         Assert.Contains("\"gameMvid\"", Json(hello), StringComparison.Ordinal);
     }
@@ -187,7 +187,7 @@ public sealed class HostProtocolTests
         var start = RoundTrip(MessageKind.Start, Start([1, 2, 3]));
         Assert.Equal("run-20261109-140209-1", start.RunId);
         Assert.Equal("B", start.Side);
-        Assert.Equal(8, Protocol.Version);
+        Assert.Equal(9, Protocol.Version);
     }
 
     [Fact]

@@ -197,7 +197,7 @@ public sealed class ResultsModelTests : IDisposable
     }
 
     [Fact]
-    public void TheFileIsGzipJsonWithFormat3()
+    public void TheFileIsGzipJsonWithFormat4()
     {
         var run = SampleRun();
         var path = Path.Combine(_dir, run.Id + RunFile.Extension);
@@ -207,7 +207,7 @@ public sealed class ResultsModelTests : IDisposable
             System.IO.Compression.CompressionMode.Decompress
         );
         using var doc = JsonDocument.Parse(gzip);
-        Assert.Equal(3, doc.RootElement.GetProperty("format").GetInt32());
+        Assert.Equal(4, doc.RootElement.GetProperty("format").GetInt32());
         Assert.Equal("finished", doc.RootElement.GetProperty("run").GetProperty("state").GetString());
         Assert.False(File.Exists(path + ".tmp"));
     }
@@ -218,9 +218,9 @@ public sealed class ResultsModelTests : IDisposable
         var path = Path.Combine(_dir, "run-x" + RunFile.Extension);
         using (var file = File.Create(path))
         using (var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
-            gzip.Write("{\"format\":4,\"run\":{}}"u8);
+            gzip.Write("{\"format\":5,\"run\":{}}"u8);
         var e = Assert.Throws<RunFileException>(() => RunFile.Read(path));
-        Assert.Contains("format 4", e.Message, StringComparison.Ordinal);
+        Assert.Contains("format 5", e.Message, StringComparison.Ordinal);
     }
 
     [Fact]

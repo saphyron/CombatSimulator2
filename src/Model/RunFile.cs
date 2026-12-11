@@ -66,7 +66,7 @@ public sealed class RunHeader
 /// </summary>
 public static class RunFile
 {
-    public const int Format = 3;
+    public const int Format = 4;
 
     /// <summary>The oldest format still read.</summary>
     private const int OldestFormat = 1;

@@ -18,7 +18,7 @@ namespace MelvorMods.CombatSimulator2.Panel.Settings;
 )]
 internal sealed class RunSettings
 {
-    private static readonly int[] TrialChoices = [100, 250, 500, 1000, 2500, 5000, 10_000];
+    private static readonly int[] TrialChoices = [100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000];
     private static readonly double[] Precisions = [0.02, 0.05, 0.1];
 
     private readonly Dropdown _trials;

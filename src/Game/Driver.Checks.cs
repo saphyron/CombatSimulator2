@@ -88,7 +88,7 @@ internal static partial class Driver
                 GameSeconds = _result.GameSeconds,
                 Batches = batches,
                 NotSimulated = _result.NotSimulated,
-                Fights = [.. _result.Fights.Where(f => f.Trial < done)],
+                StageTallies = _stageAccumulator?.Snapshot(),
                 MaxHp = _result.MaxHp,
                 Drops = _result.Drops,
                 Stages = _result.Stages,

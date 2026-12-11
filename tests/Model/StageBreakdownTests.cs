@@ -61,6 +61,306 @@ public sealed class StageBreakdownTests
     }
 
     [Fact]
+    public void AccumulatorSnapshotsAreIndependent()
+    {
+        var accumulator = new DungeonStageAccumulator();
+
+        accumulator.Record(Fight(0, 1, Golbin, 10, 5));
+        accumulator.CompleteTrial();
+
+        var snapshot = accumulator.Snapshot();
+
+        accumulator.Record(Fight(1, 1, Chief, 20, 15));
+        accumulator.CompleteTrial();
+
+        Assert.Equal(1, snapshot[1].Reached);
+        Assert.Equal(10.0, snapshot[1].GameSeconds);
+        Assert.Equal(5L, snapshot[1].DamageTaken);
+
+        Assert.Single(snapshot[1].Enemies);
+        Assert.False(snapshot[1].Enemies.ContainsKey(Chief));
+
+        Assert.Equal(2, accumulator.Tallies[1].Reached);
+        Assert.Equal(30.0, accumulator.Tallies[1].GameSeconds);
+        Assert.Equal(2, accumulator.Tallies[1].Enemies.Count);
+    }
+
+    [Fact]
+    public void DungeonFightsAreAvailableInBothFormats()
+    {
+        var result = new TargetResult { Kind = TargetKind.Dungeon };
+
+        Assert.False(result.HasDungeonFights);
+
+        result.Fights.Add(Fight(0, 1, Golbin, 10, 5));
+
+        Assert.True(result.HasDungeonFights);
+
+        result.Fights.Clear();
+
+        Assert.False(result.HasDungeonFights);
+
+        var tally = new StageTally();
+        tally.Add(Fight(0, 1, Golbin, 10, 5));
+
+        result.StageTallies = new() { [1] = tally };
+
+        Assert.True(result.HasDungeonFights);
+
+        result.StageTallies.Clear();
+
+        Assert.False(result.HasDungeonFights);
+    }
+
+    [Fact]
+    public void AggregatedStagesMatchLegacyFightRecords()
+    {
+        var first = Fight(0, 1, Golbin, 10, 5, maxHit: 12, minHp: 80);
+
+        first.Attacks = 10;
+        first.Hits = 7;
+        first.DamageDealt = 100;
+        first.EnemyAttacks = 5;
+        first.EnemyHits = 3;
+
+        var timedOut = Fight(2, 2, Hob, 30, 50, maxHit: 25, minHp: 20);
+
+        timedOut.Outcome = FightOutcome.RanOver;
+
+        var result = Dungeon(
+            3,
+            1.5,
+            first,
+            Fight(0, 2, Chief, 20, 15),
+            Fight(1, 1, Golbin, 15, 90, died: true),
+            Fight(2, 1, Golbin, 12, 8),
+            timedOut,
+            // Incomplete trial: must not be aggregated.
+            Fight(3, 1, Golbin, 999, 999)
+        );
+
+        result.Batches[2].Kills = 0;
+        result.Batches[2].RanOver = 1;
+
+        var expected = StageBreakdown.Of(result, 4);
+
+        result.StageTallies = [];
+
+        foreach (var fight in result.Fights.Where(f => f.Trial < result.TrialsDone))
+        {
+            if (!result.StageTallies.TryGetValue(fight.Stage, out var tally))
+            {
+                tally = new StageTally();
+                result.StageTallies.Add(fight.Stage, tally);
+            }
+
+            tally.Add(fight);
+        }
+
+        result.Fights.Clear();
+
+        var actual = StageBreakdown.Of(result, 4);
+
+        Assert.Equal(expected.BetweenFightsSeconds, actual.BetweenFightsSeconds);
+
+        Assert.Equal(expected.Rows.Count, actual.Rows.Count);
+
+        for (var i = 0; i < expected.Rows.Count; i++)
+        {
+            var oldRow = expected.Rows[i];
+            var newRow = actual.Rows[i];
+
+            Assert.Equal(oldRow.Enemies.ToArray(), newRow.Enemies.ToArray());
+
+            Assert.Equal(oldRow with { Enemies = newRow.Enemies }, newRow);
+        }
+    }
+
+    [Fact]
+    public void StageTallySupportsOneMillionFights()
+    {
+        var tally = new StageTally();
+
+        var fight = new FightRecord
+        {
+            Stage = 1,
+            Enemy = Golbin,
+            Outcome = FightOutcome.Kill,
+            GameSeconds = 10,
+            DamageTaken = 5000,
+            MaxHit = 200,
+            MinHp = 50,
+            Attacks = 3000,
+            Hits = 2000,
+            DamageDealt = 6000,
+        };
+
+        for (var i = 0; i < 1_000_000; i++)
+            tally.Add(fight);
+
+        Assert.Equal(1_000_000, tally.Reached);
+        Assert.Equal(1_000_000, tally.CountedFights);
+
+        Assert.Equal(5_000_000_000L, tally.DamageTaken);
+        Assert.Equal(3_000_000_000L, tally.Attacks);
+        Assert.Equal(6_000_000_000L, tally.DamageDealt);
+
+        Assert.Single(tally.Enemies);
+        Assert.Equal(1_000_000, tally.Enemies[Golbin]);
+
+        var row = tally.ToRow(1);
+
+        Assert.Equal(10.0, row.MeanSeconds);
+        Assert.Equal(5000.0, row.MeanDamage);
+        Assert.Equal(200L, row.MaxHit);
+        Assert.Equal(50L, row.MinHp);
+
+        Assert.Equal(3000.0, row.Counts!.Attacks);
+        Assert.Equal(2000.0, row.Counts.Hits);
+    }
+
+    [Fact]
+    public void AggregatedStagesSurviveSerialization()
+    {
+        var tally = new StageTally();
+
+        tally.Add(
+            new FightRecord
+            {
+                Stage = 1,
+                Enemy = Golbin,
+                Outcome = FightOutcome.Kill,
+                GameSeconds = 12.5,
+                DamageTaken = 100,
+                MaxHit = 40,
+                MinHp = 75,
+            }
+        );
+
+        var result = new TargetResult
+        {
+            Kind = TargetKind.Dungeon,
+            State = TargetState.Finished,
+            TrialsDone = 1,
+            Stages = 1,
+            StageTallies = new() { [1] = tally },
+        };
+
+        var json = System.Text.Json.JsonSerializer.Serialize(result);
+
+        var restored = System.Text.Json.JsonSerializer.Deserialize<TargetResult>(json)!;
+
+        Assert.NotNull(restored.StageTallies);
+
+        var saved = restored.StageTallies[1];
+
+        Assert.Equal(1, saved.Reached);
+        Assert.Equal(12.5, saved.GameSeconds);
+        Assert.Equal(100L, saved.DamageTaken);
+        Assert.Equal(40L, saved.MaxHit);
+        Assert.Equal(75L, saved.MinHp);
+        Assert.Equal(1, saved.Enemies[Golbin]);
+
+        Assert.Empty(restored.Fights);
+    }
+
+    [Fact]
+    public void AccumulatorCommitsCompletedTrials()
+    {
+        var accumulator = new DungeonStageAccumulator();
+
+        accumulator.Record(Fight(0, 1, Golbin, 10, 5));
+        accumulator.Record(Fight(0, 2, Chief, 20, 10));
+
+        Assert.Empty(accumulator.Tallies);
+
+        accumulator.CompleteTrial();
+
+        Assert.Equal(2, accumulator.Tallies.Count);
+        Assert.Equal(1, accumulator.Tallies[1].Reached);
+        Assert.Equal(1, accumulator.Tallies[2].Reached);
+
+        accumulator.Record(Fight(1, 1, Golbin, 12, 8));
+        accumulator.Record(Fight(1, 2, Chief, 15, 90, died: true));
+
+        accumulator.CompleteTrial();
+
+        Assert.Equal(2, accumulator.Tallies[1].Reached);
+        Assert.Equal(2, accumulator.Tallies[2].Reached);
+
+        Assert.Equal(22.0, accumulator.Tallies[1].GameSeconds);
+        Assert.Equal(35.0, accumulator.Tallies[2].GameSeconds);
+
+        Assert.Equal(13L, accumulator.Tallies[1].DamageTaken);
+        Assert.Equal(100L, accumulator.Tallies[2].DamageTaken);
+
+        Assert.Equal(0, accumulator.Tallies[1].Deaths);
+        Assert.Equal(1, accumulator.Tallies[2].Deaths);
+    }
+
+    [Fact]
+    public void AccumulatorDiscardsIncompleteTrials()
+    {
+        var accumulator = new DungeonStageAccumulator();
+
+        // Completed trial.
+        accumulator.Record(Fight(0, 1, Golbin, 10, 5));
+        accumulator.Record(Fight(0, 2, Chief, 20, 10));
+        accumulator.CompleteTrial();
+
+        // Cancelled trial.
+        accumulator.Record(Fight(1, 1, Golbin, 999, 999));
+        accumulator.DiscardTrial();
+
+        Assert.Equal(1, accumulator.Tallies[1].Reached);
+        Assert.Equal(10.0, accumulator.Tallies[1].GameSeconds);
+        Assert.Equal(5L, accumulator.Tallies[1].DamageTaken);
+
+        // A recorded timeout belongs to an ended trial.
+        var timeout = Fight(2, 1, Golbin, 100, 25);
+        timeout.Outcome = FightOutcome.RanOver;
+
+        accumulator.Record(timeout);
+        accumulator.CompleteTrial();
+
+        Assert.Equal(2, accumulator.Tallies[1].Reached);
+        Assert.Equal(110.0, accumulator.Tallies[1].GameSeconds);
+        Assert.Equal(30L, accumulator.Tallies[1].DamageTaken);
+        Assert.Equal(1, accumulator.Tallies[1].RanOver);
+
+        Assert.Equal(1, accumulator.Tallies[2].Reached);
+    }
+
+    [Fact]
+    public void ResultsHashIncludesStageTallies()
+    {
+        var tally = new StageTally();
+
+        tally.Add(Fight(0, 1, Golbin, 10, 5));
+
+        var result = new TargetResult
+        {
+            Key = "test-dungeon",
+            Kind = TargetKind.Dungeon,
+            State = TargetState.Finished,
+            TrialsDone = 1,
+            StageTallies = new() { [1] = tally },
+        };
+
+        var originalHash = ResultsHashInput.Brief([result]);
+
+        tally.DamageTaken++;
+
+        var changedHash = ResultsHashInput.Brief([result]);
+
+        Assert.NotEqual(originalHash, changedHash);
+
+        tally.DamageTaken--;
+
+        Assert.Equal(originalHash, ResultsHashInput.Brief([result]));
+    }
+
+    [Fact]
     public void StagesGroupTheirFightsWithEnemyCountsMostFirst()
     {
         var result = Dungeon(

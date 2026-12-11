@@ -73,6 +73,21 @@ public sealed class TargetResult
     public List<FightRecord> Fights { get; set; } = [];
 
     /// <summary>
+    /// Aggregated dungeon statistics, keyed by stage number.
+    /// Null for legacy results containing individual fight records.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SortedDictionary<int, StageTally>? StageTallies { get; set; }
+
+    /// <summary>
+    /// Whether dungeon stage statistics are available,
+    /// including results saved in the legacy format.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasDungeonFights =>
+        Kind == TargetKind.Dungeon && (StageTallies is { Count: > 0 } || (StageTallies == null && Fights.Count > 0));
+
+    /// <summary>
     /// The earlier run this result was simulated in and reused from; null when it was simulated here.
     /// </summary>
     public ReuseOrigin? ReusedFrom { get; set; }

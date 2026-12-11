@@ -4,6 +4,7 @@ using GamesByMalcs.Melvor2.Components.Equipment;
 using GamesByMalcs.Melvor2.Components.Loadouts;
 using GamesByMalcs.Melvor2.Components.MagicSpells;
 using GamesByMalcs.Melvor2.Components.Prayers;
+using GamesByMalcs.Melvor2.Components.RareEvents;
 using GamesByMalcs.Melvor2.Components.SlayerTasks;
 using GamesByMalcs.Melvor2.Components.Toolbelt;
 
@@ -32,9 +33,7 @@ internal static class Rereads
                 equipment.Loadouts.Clear();
                 break;
             case PrayerComponent prayers:
-                prayers.Loadouts.Clear();
-                prayers.FavouritePrayers.Clear();
-                prayers.HiddenPrayers.Clear();
+                PrayerReset.Empty(prayers);
                 break;
             case ToolbeltComponent toolbelt:
                 toolbelt.Loadouts.Clear();
@@ -48,6 +47,9 @@ internal static class Rereads
                 break;
             case LoadoutComponent loadouts:
                 loadouts._loadoutDisplayOrder.Clear();
+                break;
+            case RareEventsComponent rareEvents:
+                rareEvents.RemoveActiveBonuses();
                 break;
             case SlayerTasksComponent slayer:
                 // A master's reader leaves the task it holds when the save has none.
@@ -64,11 +66,27 @@ internal static class Rereads
     /// </summary>
     public static void Derive(object component)
     {
+        if (component is RareEventsComponent rareEvents)
+        {
+            if (component is PrayerComponent prayers)
+            {
+                PrayerReset.Restore(prayers);
+                return;
+            }
+            if (rareEvents.ActiveBonuses != null)
+            {
+                rareEvents.OnSaveLoaded();
+                rareEvents.LoadBonuses();
+            }
+            return;
+        }
+
         if (component is not SlayerTasksComponent slayer)
             return;
+
         TasksByEnemy(slayer);
-        // A master's pool is built once when a save loads, and a read puts back blocks without it: a copy whose blocks
-        // a change moved would otherwise draw tasks from the changed pool.
+
+        // Restore the master's task pool after reading saved state.
         foreach (var master in slayer.ActiveMasters.Values)
             Slayer.SlayerTasks.RebuildPool(master);
     }

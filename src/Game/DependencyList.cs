@@ -251,7 +251,15 @@ internal static partial class Dependencies
         .. T(Tally, "Components.Inventories.ItemQuantityChangedEventArgs", "property:Item"),
         .. T(Tally, "Components.CurrencyWallets.CurrencyQuantityChangedEventArgs", "property:Currency"),
         .. T(Tally, "Core.ValueChangedEventArgs`1", "property:OldValue", "property:NewValue"),
-        .. T(RareEvents, "Components.RareEvents.RareEventsComponent", "event:EventObserved"),
+        .. T(
+            RareEvents,
+            "Components.RareEvents.RareEventsComponent",
+            "event:EventObserved",
+            "property:ActiveBonuses",
+            "RemoveActiveBonuses",
+            "OnSaveLoaded",
+            "LoadBonuses"
+        ),
         .. T(RareEvents, "Components.RareEvents.RareEventObservedEventArgs", "property:Event"),
         .. T(RareEvents, "Components.RareEvents.RareEvent", "property:DisplayName"),
         // Hits and HP from the player's own health, before anything heals, and a dungeon's stage count

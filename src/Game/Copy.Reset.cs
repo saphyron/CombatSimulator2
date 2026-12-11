@@ -1,4 +1,5 @@
 using GamesByMalcs.Melvor2.Components.MasteryGuild;
+using GamesByMalcs.Melvor2.Components.Pets;
 using GamesByMalcs.Melvor2.Saves;
 using MelvorMods.CombatSimulator2.Model;
 
@@ -31,6 +32,8 @@ internal sealed partial class Copy
     }
 
     private const string ModifiersPart = "modifiers";
+
+    private PetReset? _petReset;
     private const string ConditionsPart = "conditions";
 
     /// <summary>The fingerprint taken by <see cref="KeepPristine"/>; null until then.</summary>
@@ -41,7 +44,8 @@ internal sealed partial class Copy
     private Dictionary<string, (IReadable Target, byte[] Bytes)>? _kept;
     private HashSet<GamesByMalcs.Melvor2.Data.Items.Item>? _keptDefaultTabs;
     private HashSet<GamesByMalcs.Melvor2.Data.Items.Item>? _keptPlaceholders;
-    private bool _keptCombatHadActiveBonuses;
+
+    private List<string> _keptModifierEntries = [];
 
     /// <summary>
     /// Records the prepared copy (its fingerprint and every part's save bytes), so <see cref="Reset"/> can put it
@@ -60,7 +64,8 @@ internal sealed partial class Copy
         _kept = kept;
         _keptDefaultTabs = [.. Bank.Inventory.DefaultItemTabs.Keys];
         _keptPlaceholders = [.. Bank.Inventory.PlaceholderItems];
-        _keptCombatHadActiveBonuses = Combat.RareEvents.ActiveBonuses != null;
+        _keptModifierEntries = Fingerprints.ModifierEntries(Game, describe: true);
+        _petReset = Dependencies.IsAvailable(Dependencies.Pets) ? new PetReset(Game) : null;
         Pristine = Parts();
     }
 
@@ -76,10 +81,6 @@ internal sealed partial class Copy
             throw new InvalidOperationException("Reset needs KeepPristine first");
         using var scope = Guards.Enter();
         Settle();
-        // ReadFrom does not clear an active rare bonus when the
-        // saved state contains no bonus.
-        if (!_keptCombatHadActiveBonuses && Combat.RareEvents.ActiveBonuses != null)
-            Combat.RareEvents.RemoveActiveBonuses();
         var bank = Bank.Inventory;
         // Loot cleared from a bank with automatic placeholders leaves an empty placeholder stack behind.
         foreach (var item in bank.PlaceholderItems.Where(i => !_keptPlaceholders!.Contains(i)).ToList())
@@ -96,6 +97,12 @@ internal sealed partial class Copy
                 continue;
             try
             {
+                if (kept.Target is PetsComponent pets)
+                {
+                    _petReset?.Restore(pets);
+                    continue;
+                }
+
                 Rereads.Empty(kept.Target);
                 // A goal's reader subscribes it to progress again when it reads it as active: stop it first, so a
                 // goal that was still going isn't counted twice.
@@ -129,7 +136,12 @@ internal sealed partial class Copy
                 Recount(guild);
             Conditions.Refresh();
         }
-        return PartDiff.Between(Pristine, Parts());
+        var left = PartDiff.Between(Pristine, Parts());
+
+        if (left.Contains(ModifiersPart, StringComparer.Ordinal))
+            Fingerprints.LogModifierDifferences(_keptModifierEntries, Game);
+
+        return left;
     }
 
     /// <summary>

@@ -99,7 +99,7 @@ internal sealed class DetailsTabs
         if (result.HasEstimates)
             page.AddChild(RiskBlock.Single(result));
         page.AddChild(FightBlock.Make(result, names));
-        if (result.HasEstimates && result.Kind == TargetKind.Dungeon && result.Fights.Count > 0)
+        if (result.HasEstimates && result.HasDungeonFights)
             page.AddChild(FightsSection.Make(result, names).Root);
     }
 

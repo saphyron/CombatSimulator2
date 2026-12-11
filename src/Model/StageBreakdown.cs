@@ -37,6 +37,8 @@ public sealed record StageBreakdown(IReadOnlyList<StageRow> Rows, double? Betwee
     public static StageBreakdown Of(TargetResult result, int? stageCount)
     {
         ArgumentNullException.ThrowIfNull(result);
+        if (result.StageTallies is { } tallies)
+            return OfTallies(result, tallies, stageCount);
         var fights = result.Fights.Where(f => f.Trial < result.TrialsDone).ToList();
         if (fights.Count == 0 && stageCount is not > 0)
             return new StageBreakdown([], null);
@@ -50,6 +52,37 @@ public sealed record StageBreakdown(IReadOnlyList<StageRow> Rows, double? Betwee
             completions > 0
                 ? (result.Batches.Sum(b => b.GameSeconds) - fights.Sum(f => f.GameSeconds)) / completions
                 : null;
+        return new StageBreakdown(rows, between);
+    }
+
+    private static StageBreakdown OfTallies(
+        TargetResult result,
+        SortedDictionary<int, StageTally> tallies,
+        int? stageCount
+    )
+    {
+        if (tallies.Count == 0 && stageCount is not > 0)
+            return new StageBreakdown([], null);
+
+        var last = Math.Max(stageCount ?? 0, tallies.Count == 0 ? 0 : tallies.Keys.Max());
+
+        var rows = new List<StageRow>(last);
+
+        for (var stage = 1; stage <= last; stage++)
+        {
+            rows.Add(
+                tallies.TryGetValue(stage, out var tally)
+                    ? tally.ToRow(stage)
+                    : new StageRow(stage, [], 0, null, null, 0, null, null)
+            );
+        }
+
+        var completions = result.Batches.Sum(b => b.Kills);
+        var fightSeconds = tallies.Values.Sum(t => t.GameSeconds);
+
+        double? between =
+            completions > 0 ? (result.Batches.Sum(b => b.GameSeconds) - fightSeconds) / completions : null;
+
         return new StageBreakdown(rows, between);
     }
 

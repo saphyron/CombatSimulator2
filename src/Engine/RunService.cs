@@ -339,6 +339,7 @@ internal sealed partial class RunService : IDisposable
             result.Reasons.Add(reason);
             result.Batches.Clear();
             result.Fights.Clear();
+            result.StageTallies?.Clear();
             cancelled++;
         }
         Finish(run, state);

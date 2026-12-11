@@ -41,9 +41,9 @@ public sealed class ProtocolSearchTests
         );
 
     [Fact]
-    public void TheVersionIsEightAndTheNewKindsKeepTheirNumbers()
+    public void TheVersionIsNineAndTheNewKindsKeepTheirNumbers()
     {
-        Assert.Equal(8, Protocol.Version);
+        Assert.Equal(9, Protocol.Version);
         Assert.Equal(17, (int)MessageKind.SearchStart);
         Assert.Equal(18, (int)MessageKind.CandidateDone);
         Assert.Equal(19, (int)MessageKind.SearchEnd);

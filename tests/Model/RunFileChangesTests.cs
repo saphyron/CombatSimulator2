@@ -258,11 +258,29 @@ public sealed class RunFileChangesTests : IDisposable
         var path = PathOf(run.Id);
         RunFile.Write(path, run);
         var text = Unzipped(path);
-        foreach (var name in new[] { "maxHit", "minHp", "closeCalls", "drops", "stages", "pinned", "fight", "ranOver" })
+
+        foreach (
+            var name in new[]
+            {
+                "maxHit",
+                "minHp",
+                "closeCalls",
+                "drops",
+                "stages",
+                "pinned",
+                "fight",
+                "ranOver",
+                "stageTallies",
+            }
+        )
             Assert.DoesNotContain($"\"{name}\"", text, StringComparison.Ordinal);
-        // Only the format number moved on since: new members are left out when they hold nothing.
-        Assert.StartsWith("{\"format\":3,", text, StringComparison.Ordinal);
-        var asFormat2 = "{\"format\":2," + text["{\"format\":3,".Length..];
+
+        // Only the format number moved on since:
+        // new members are left out when they hold nothing.
+        Assert.StartsWith("{\"format\":4,", text, StringComparison.Ordinal);
+
+        var asFormat2 = "{\"format\":2," + text["{\"format\":4,".Length..];
+
         Assert.Equal(SampleFileSha, Sha(Encoding.UTF8.GetBytes(asFormat2)));
         Assert.Equal(SampleHashInputSha, Sha(ResultsHashInput.Of(run)));
     }

@@ -281,7 +281,7 @@ internal sealed partial class CompareDetails
         var names = PanelState.Names();
         foreach (var (side, result) in new[] { ("A", a), ("B", b) })
         {
-            if (result is { HasEstimates: true, Kind: TargetKind.Dungeon } && result.Fights.Count > 0)
+            if (result is { HasEstimates: true, HasDungeonFights: true })
                 _depth.AddChild(FightsSection.Make(result, names, side).Root);
         }
         _depth.Visible = _depth.GetChildCount() > 0;

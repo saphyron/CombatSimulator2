@@ -58,13 +58,13 @@ public sealed class RunStoreTests : IDisposable
         var store = new RunStore(_dir, 20);
         store.Write(TestPaths.RunAt(1));
         File.WriteAllText(Path.Combine(_dir, "run-broken" + RunFile.Extension), "not gzip");
-        WriteGzip(Path.Combine(_dir, "run-future" + RunFile.Extension), "{\"format\":4,\"header\":{},\"run\":{}}");
+        WriteGzip(Path.Combine(_dir, "run-future" + RunFile.Extension), "{\"format\":5,\"header\":{},\"run\":{}}");
         var list = store.List();
         Assert.Single(list);
         Assert.Equal(2, store.Skipped.Count);
         Assert.Contains(
             store.Skipped,
-            s => s.Contains("run-future", StringComparison.Ordinal) && s.Contains("format 4", StringComparison.Ordinal)
+            s => s.Contains("run-future", StringComparison.Ordinal) && s.Contains("format 5", StringComparison.Ordinal)
         );
         Assert.Contains(store.Skipped, s => s.Contains("run-broken", StringComparison.Ordinal));
     }

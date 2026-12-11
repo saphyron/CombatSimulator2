@@ -55,7 +55,17 @@ internal static partial class Dependencies
                 "Components.Prayers.PrayerComponent",
                 "property:Loadouts",
                 "property:FavouritePrayers",
-                "property:HiddenPrayers"
+                "property:HiddenPrayers",
+                "field:_selectedPrayers",
+                "field:InternalActivatedPrayers",
+                "OnSaveLoaded"
+            ),
+            .. T(
+                Changes,
+                "Components.Prayers.ActivePrayerSlot",
+                "property:Activated",
+                "DeactivatePrayer",
+                "DeselectPrayer"
             ),
             .. T(Changes, "Components.Toolbelt.ToolbeltComponent", "property:Loadouts"),
             .. T(

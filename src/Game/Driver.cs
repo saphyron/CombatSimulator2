@@ -115,6 +115,7 @@ internal static partial class Driver
         private readonly CombatArea? _area;
         private readonly Enemy? _enemy;
         private readonly Dungeon? _dungeon;
+        private readonly DungeonStageAccumulator? _stageAccumulator;
         private readonly double _tickSeconds = Constants.TickInterval / 1000;
         private readonly int _batchCount;
         private long _ticks;
@@ -150,6 +151,10 @@ internal static partial class Driver
             if (area is Dungeon dungeon)
             {
                 _dungeon = dungeon;
+
+                _stageAccumulator = new DungeonStageAccumulator();
+                result.StageTallies = _stageAccumulator.Tallies;
+
                 if (tallying.RecordsRisk)
                     result.Stages = StageCount(dungeon);
             }
@@ -179,6 +184,7 @@ internal static partial class Driver
 
         public void Unsubscribe()
         {
+            _stageAccumulator?.DiscardTrial();
             _combat.Enemy.Killed -= Killed;
             _combat.Action.PlayerDied -= PlayerDied;
             _combat.Areas.DungeonCompleted -= DungeonCompleted;
@@ -385,6 +391,9 @@ internal static partial class Driver
             tally.Clear();
             _counting?.Trial.Clear();
             _counting?.Fight.Clear();
+
+            _stageAccumulator?.CompleteTrial();
+
             _result.TrialsDone++;
             _trialStart = _ticks;
             _adjustments.HoldLevels();
@@ -484,7 +493,7 @@ internal static partial class Driver
                 record.EnemyHits = fight.Taken.Hits;
                 fight.Clear();
             }
-            _result.Fights.Add(record);
+            _stageAccumulator?.Record(record);
             _fightDamage = 0;
             _fightStart = _ticks + 1;
         }

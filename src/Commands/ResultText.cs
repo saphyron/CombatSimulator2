@@ -172,19 +172,19 @@ internal static partial class ResultText
                     text.Append(CultureInfo.InvariantCulture, $" rare:{Ids.Brief(k)} {v}");
                 text.Append(FightText.BatchSuffix(b));
             }
-            if (r.Fights.Count > 0)
+            if (r.StageTallies is { Count: > 0 } || r.Fights.Count > 0)
             {
                 text.Append("\nfights per stage:");
-                foreach (var stage in r.Fights.GroupBy(f => f.Stage).OrderBy(g => g.Key))
+
+                var breakdown = StageBreakdown.Of(r, r.Stages);
+
+                foreach (var stage in breakdown.Rows.Where(s => s.Reached > 0))
                 {
-                    var deaths = stage.Count(f => f.Outcome == FightOutcome.Death);
-                    var enemies = string.Join(
-                        ", ",
-                        stage.GroupBy(f => f.Enemy).Select(g => $"{Ids.Brief(g.Key)} ×{g.Count()}")
-                    );
+                    var enemies = string.Join(", ", stage.Enemies.Select(e => $"{Ids.Brief(e.Enemy)} ×{e.Count}"));
+
                     text.Append(
                         CultureInfo.InvariantCulture,
-                        $"\n  stage {stage.Key}: {stage.Count()} fights, {deaths} deaths, mean {stage.Average(f => f.GameSeconds):0.0} s ({enemies})"
+                        $"\n  stage {stage.Stage}: {stage.Reached} fights, {stage.Deaths} deaths, mean {stage.MeanSeconds:0.0} s ({enemies})"
                     );
                 }
             }
