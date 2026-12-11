@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text;
 using GamesByMalcs.Melvor2.Components.Characters;
 using GamesByMalcs.Melvor2.Entities;
 using GamesByMalcs.Melvor2.Saves;
@@ -61,6 +63,29 @@ internal static partial class Fingerprints
         Add("passive", w => w.Write(game.PassiveActionManager));
         Add("eventlog", w => w.Write(game.EventLog));
         return parts;
+    }
+
+    /// <summary>
+    /// Hashes every modifier source, value and multiplier.
+    /// Only compares states belonging to the same game copy.
+    /// </summary>
+    public static string ModifiersHash(MelvorGame game)
+    {
+        var entries = new List<string>();
+        foreach (var (source, values) in game.Modifiers.Values)
+        {
+            foreach (var (value, multiplier) in values)
+                entries.Add(
+                    string.Create(
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"{RuntimeHelpers.GetHashCode(source)}/{RuntimeHelpers.GetHashCode(value)}={multiplier:R}"
+                    )
+                );
+        }
+        entries.Sort(StringComparer.Ordinal);
+        return Convert.ToHexStringLower(
+            System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', entries)))
+        )[..16];
     }
 
     /// <summary>

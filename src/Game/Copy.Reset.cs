@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Text;
 using GamesByMalcs.Melvor2.Components.MasteryGuild;
 using GamesByMalcs.Melvor2.Saves;
 using MelvorMods.CombatSimulator2.Model;
@@ -27,34 +25,13 @@ internal sealed partial class Copy
     {
         using var scope = Guards.Enter();
         var parts = Fingerprints.Parts(Game, Unchecked, entities: false);
-        parts[ModifiersPart] = ModifiersHash();
+        parts[ModifiersPart] = Fingerprints.ModifiersHash(Game);
         parts[ConditionsPart] = Conditions.Hash();
         return parts;
     }
 
     private const string ModifiersPart = "modifiers";
     private const string ConditionsPart = "conditions";
-
-    // Every modifier source with its values and multiplier. Sources and values are the copy's own objects, so their
-    // identities are stable for the copy's life: the hash compares one copy with itself, never two copies.
-    private string ModifiersHash()
-    {
-        var entries = new List<string>();
-        foreach (var (source, values) in Game.Modifiers.Values)
-        {
-            foreach (var (value, multiplier) in values)
-                entries.Add(
-                    string.Create(
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        $"{RuntimeHelpers.GetHashCode(source)}/{RuntimeHelpers.GetHashCode(value)}={multiplier:R}"
-                    )
-                );
-        }
-        entries.Sort(StringComparer.Ordinal);
-        return Convert.ToHexStringLower(
-            System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', entries)))
-        )[..16];
-    }
 
     /// <summary>The fingerprint taken by <see cref="KeepPristine"/>; null until then.</summary>
     public SortedDictionary<string, string>? Pristine { get; private set; }
@@ -64,6 +41,7 @@ internal sealed partial class Copy
     private Dictionary<string, (IReadable Target, byte[] Bytes)>? _kept;
     private HashSet<GamesByMalcs.Melvor2.Data.Items.Item>? _keptDefaultTabs;
     private HashSet<GamesByMalcs.Melvor2.Data.Items.Item>? _keptPlaceholders;
+    private bool _keptCombatHadActiveBonuses;
 
     /// <summary>
     /// Records the prepared copy (its fingerprint and every part's save bytes), so <see cref="Reset"/> can put it
@@ -82,6 +60,7 @@ internal sealed partial class Copy
         _kept = kept;
         _keptDefaultTabs = [.. Bank.Inventory.DefaultItemTabs.Keys];
         _keptPlaceholders = [.. Bank.Inventory.PlaceholderItems];
+        _keptCombatHadActiveBonuses = Combat.RareEvents.ActiveBonuses != null;
         Pristine = Parts();
     }
 
@@ -97,6 +76,10 @@ internal sealed partial class Copy
             throw new InvalidOperationException("Reset needs KeepPristine first");
         using var scope = Guards.Enter();
         Settle();
+        // ReadFrom does not clear an active rare bonus when the
+        // saved state contains no bonus.
+        if (!_keptCombatHadActiveBonuses && Combat.RareEvents.ActiveBonuses != null)
+            Combat.RareEvents.RemoveActiveBonuses();
         var bank = Bank.Inventory;
         // Loot cleared from a bank with automatic placeholders leaves an empty placeholder stack behind.
         foreach (var item in bank.PlaceholderItems.Where(i => !_keptPlaceholders!.Contains(i)).ToList())
